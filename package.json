@@ -1,0 +1,127 @@
+{
+  "name": "dsh-omni-link",
+  "version": "0.1.0",
+  "description": "Native OpenAI Codex & Claude Code Provider Bridge for DeepSeek Harness (DSH) & DSH Go: native multimodal input (images, raw audio, short video frame sampling + full audio track), live-probe hot-swappable drivers, deterministic safety approval gate, session attach, and dual-ring quota registry.",
+  "author": "dawangjiaowolaixunshan-dot",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dawangjiaowolaixunshan-dot/dsh-omni-link.git"
+  },
+  "homepage": "https://github.com/dawangjiaowolaixunshan-dot/dsh-omni-link#readme",
+  "bugs": {
+    "url": "https://github.com/dawangjiaowolaixunshan-dot/dsh-omni-link/issues"
+  },
+  "type": "module",
+  "main": "./index.js",
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "src/",
+    "THIRD_PARTY_NOTICES.md",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "dsh": ">=0.2.2-rc.5"
+  },
+  "exports": {
+    ".": {
+      "import": "./index.js",
+      "default": "./index.js"
+    },
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "slots"
+      ],
+      "platform": "web"
+    }
+  },
+  "dshGo": {
+    "v": 1,
+    "minApp": "1.5.0",
+    "title": {
+      "zh": "多脑总控",
+      "en": "Omni Hub"
+    },
+    "icon": "sparkle",
+    "contributes": {
+      "composer.strip": [
+        {
+          "id": "omni-strip",
+          "icon": "sparkle",
+          "panel": "omni-panel"
+        }
+      ],
+      "composer.actions": [
+        {
+          "id": "open-omni-hub",
+          "label": {
+            "zh": "多脑总控",
+            "en": "Omni Hub"
+          },
+          "icon": "sparkle",
+          "effect": {
+            "type": "open",
+            "page": "panel:omni-panel"
+          }
+        }
+      ],
+      "panels": [
+        {
+          "id": "omni-panel",
+          "title": {
+            "zh": "多脑总控",
+            "en": "Omni Hub"
+          },
+          "icon": "sparkle"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test ./test/core.test.mjs ./test/drivers.test.mjs ./test/adapter.test.mjs ./test/media-input.test.mjs ./test/dsh-go-native-and-ui.test.mjs"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "*",
+    "@deepseek-ai/dsh-llm": "*",
+    "@deepseek-ai/dsh-tools": "*",
+    "@deepseek-ai/dsh-commands": "*"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": { "optional": true },
+    "@deepseek-ai/dsh-llm": { "optional": true },
+    "@deepseek-ai/dsh-tools": { "optional": true },
+    "@deepseek-ai/dsh-commands": { "optional": true }
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "claude-code",
+    "claude",
+    "codex",
+    "openai-codex",
+    "provider",
+    "bridge",
+    "multi-model",
+    "quota",
+    "usage",
+    "approval",
+    "dsh-go",
+    "multimodal",
+    "audio",
+    "video",
+    "voice"
+  ],
+  "license": "MIT"
+}

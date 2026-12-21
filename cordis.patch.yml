@@ -1,0 +1,11 @@
+- insert:
+    - id: omni-link
+      name: "dsh-omni-link"
+      config:
+        enabled: true
+        approvalMode: "workspace-auto"
+        codexEnabled: true
+        claudeEnabled: true
+        codexServiceTier: "default"
+        idleTimeoutMs: 900000
+        quotaPollIntervalMs: 300000
