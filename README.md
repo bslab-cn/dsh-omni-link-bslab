@@ -1,74 +1,58 @@
-# DSH Omni Link (`dsh-omni-link` v0.1.0)
+# BSLab · DSH Omni Link — Codex & Claude 原生全模态桥接 (`dsh-omni-link` v0.1.0)
 
-> **简体中文** | [English](./README.en.md)
+> **简体中文** | [English](./README.en.md) | 官网：[bslab.cn](https://bslab.cn)
 >
-> **DeepSeek Harness (DSH) & DSH Go 原生多脑桥接插件**：将本机已登录的官方 **OpenAI Codex（`codex app-server --stdio`）** 与 **Claude Code（`stream-json`）** 原生接入 DSH 桌面端与 DSH Go 手机端，提供 **Codex 原生全模态输入（图片、原声语音、短视频按秒抽帧 + 完整音轨）**、确定性安全审批门禁、会话接管与双环余量面板。零外部 npm 运行时依赖，纯 ESM 实现。
+> **让 DeepSeek Harness (DSH) 与 DSH Go 真正拥有「原声听觉 + 短视频视觉」的官方 Codex & Claude Code 双驱动桥** — 告别普通语音转文字插件的识别损耗，直接把**静态图、原声录音与短视频（按秒抽帧＋完整音轨）**原生喂给 OpenAI Codex（`codex app-server`），同时原生接入 Claude Code（双向 `stream-json`），内置确定性高危审批红线、会话接管与双环余量统计。
 
 ---
 
-## 核心特性
+## 为什么装它？（核心差异化）
 
-| 模块 | 能力说明 |
-| :--- | :--- |
-| **原生多模态输入** | 通过 Codex 官方 JSON-RPC 通道发送静态图片（`localImage`）、原声语音（`localAudio`，免 ASR 转写损耗）与短视频（按秒抽帧 + 完整音轨），支持图文音视频同条混发 |
-| **活体探测、未登录自动隐身** | 启动自动探测本机已安装且已登录的 Codex 与 Claude Code；未安装、未登录或退订的通道静默隐身，零报错、不留无效选项 |
-| **确定性安全审批门禁** | 断网/代理变更、越出工作区写入（含软链接穿透检测）、`rm -rf`（含分离参数与反混淆检测）、`git push`、`reset --hard`、敏感凭据路径等高危动作一律强制弹窗确认 |
-| **动态顺位表（`/omni rank`）** | 通过 `~/.dsh/omni-link/slots.json` 或 `/omni rank` 热调整主备优先顺位 |
-| **双环余量注册表** | 将 Codex 与 Claude Code 的 5 小时 / 周余量快照统一写入 `~/.dsh/omni-link/quotas.json`，供桌面弹层与 DSH Go 手机端展示 |
-| **会话接管与本地统计** | `/omni attach` 一键将本机 Codex / Claude Code 历史会话绑定至当前 DSH 对话续聊；`/omni report` 查看纯本地调用成功率、首字耗时与限流次数 |
-| **原生工具卡片镜像** | 通过 `omni_tool` 将外部 CLI 执行的命令、文件修改与检索步骤镜像为 DSH 原生工具卡片 |
+| 模块 | 解决的痛点 | 核心能力 |
+| :--- | :--- | :--- |
+| **原生看图、听原声、看短视频** | 传统语音插件靠 Whisper 转文字会丢失语气、数字、环境音；普通附件发短视频模型根本看不见也听不见 | 直接通过 Codex 官方 `app-server` 通道原生直传**图片、原声语音（免 ASR 损耗）与短视频（按秒抽帧＋完整原声音轨）**，支持图 / 音 / 视频同条消息混发，回复保持清爽纯文字 |
+| **活体探测、退订即隐身** | 没装或没登录某个 CLI 时，菜单里留一堆点不动、狂报错的僵尸模型 | 启动自动探测本机已安装且已登录的 Codex / Claude Code 驱动，未登录通道静默隐身、零报错；连续异常自动熔断隔离 |
+| **确定性安全审批红线** | 怕 Agent 在后台误执行破坏性命令或改坏系统网络 | 涉及断网/代理改动、越出工作区写入、`rm -rf`、`git push`、`reset --hard`、敏感凭据访问时，强制弹出 DSH / 手机端审批确认，不依赖模型自觉 |
+| **会话接管 & 本地账本** | 在终端里聊到一半想切回 DSH，或者想看真实调用成功率与首字耗时 | `/omni attach` 一键把本机 Codex / Claude Code 历史线程拉进 DSH 续聊；`/omni report` 查看纯本地月度战绩、首字耗时与限流统计 |
+| **DSH Go 手机端原生联动** | 手机端查不了多脑余量和顺位 | 原生声明 DSH Go v1 协议面板与桌面轻浮窗，实时落盘 `~/.dsh/omni-link/quotas.json` |
 
 ---
 
-## 配置项（`cordis.patch.yml`）
+## 快速安装
 
-```yaml
-- insert:
-    - id: omni-link
-      name: "dsh-omni-link"
-      config:
-        enabled: true
-        approvalMode: "workspace-auto" # workspace-auto | strict | auto-safe
-        codexEnabled: true
-        claudeEnabled: true
-        codexServiceTier: "default"    # default | priority
-        idleTimeoutMs: 900000
-        quotaPollIntervalMs: 300000
+```bash
+dsh plugin add dsh-omni-link
 ```
 
-也支持可选路径参数：`codexBin`、`claudeBin`、`ffmpegBin`、`stateDir`、`defaultWorkspaceRoot`、`extraAllowedRoots`、`claudePermissionMode`、`claudeDefaultEffort`、`claudeAutoCompactPct`、`showLegacyModels`。
+### 前置依赖
+- **Codex 通道**：本机已安装并登录官方 `codex` CLI（支持音频输入的模型自动开放原声与视频音轨直传；不支持音频的模型自动明确提示拦截，绝不静默丢弃）。
+- **Claude Code 通道**：本机已安装并登录官方 `claude` CLI。
+- **音视频转码**：发送非 PCM 音频或短视频时，需本机已安装 `ffmpeg` 并可在 `PATH` 中调用。
 
 ---
 
-## `/omni` 命令速查
+## 常用斜杠命令
 
-| 命令 | 说明 |
+| 命令 | 用途 |
 | :--- | :--- |
-| `/omni status` | 查看在线驱动、安全模式、顺位表与余量 |
-| `/omni rank <d1> <d2>` | 热修改优先顺位（如 `/omni rank codex claude-code`） |
-| `/omni mode [workspace-auto\|strict\|auto-safe]` | 查看或切换安全审批模式 |
-| `/omni attach [codex\|claude-code] [序号或线程ID]` | 查看并一键接管本机历史会话 |
-| `/omni report [YYYY-MM]` | 查看纯本地月度调用战绩 |
-| `/omni doctor` | 重新活体探测全部驱动并刷新模型与余量 |
-| `/omni tier [priority\|default]` | 切换 Codex 通道档位 |
-| `/omni clear [driverId]` | 解绑当前会话的外部线程 |
+| `/omni status` | 查看当前已探测到的驱动状态、活跃模型与余量摘要 |
+| `/omni rank` | 热调整主备模型顺位（写入 `~/.dsh/omni-link/slots.json`） |
+| `/omni mode` | 切换审批策略（默认 `workspace-auto`：工作区内自动放行、越区与高危必拦） |
+| `/omni attach` | 将本机 Codex / Claude Code 历史会话直接接管至当前 DSH 线程 |
+| `/omni report` | 查看纯本地月度出工数、成功率、首字耗时与限流账本 |
+| `/omni doctor` | 一键重新活体探测本机驱动与运行环境 |
 
 ---
 
-## 多模态输入要求
+## 更新日志（v0.1.0）
+- 首发干净公开核心版（纯 ESM，零外部运行时依赖，跨平台支持 macOS / Linux / Windows）。
+- 完整打通 OpenAI Codex `app-server` 原生图片、原声语音与短视频（抽帧＋完整音轨）混发输入，支持 DSH Go 手机端端到端实机验证。
+- 完整支持 Claude Code `stream-json` 双向流与权限审批桥。
 
-- **能力动态识别**：根据 Codex 官方 `model/list` 返回的 `inputModalities` 自动判断是否开启原声与视频音轨直传；未声明音频能力的模型会明确报错拦截，绝不静默丢弃或降级为发送文件路径。
-- **格式支持**：常见图片（PNG / JPEG / WebP / GIF）、语音（WAV / MP3 / M4A / AAC / OGG / OPUS / FLAC / AMR）与短视频（MP4 / MOV / WebM / MKV / 3GP / M4V）。
-- **外部依赖**：处理非 16kHz 单声道 PCM16 WAV 音频或提取视频抽帧与音轨时，需要本机已安装 `ffmpeg` 并可在 `PATH` 中调用（或通过 `ffmpegBin` 指定路径）。
-
----
-
-## 测试
+## 测试与许可
 
 ```bash
 npm test
 ```
 
-## License
-
-MIT
+MIT License · BSLab ([bslab.cn](https://bslab.cn))

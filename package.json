@@ -1,7 +1,7 @@
 {
   "name": "dsh-omni-link",
   "version": "0.1.0",
-  "description": "Native OpenAI Codex & Claude Code Provider Bridge for DeepSeek Harness (DSH) & DSH Go: native multimodal input (images, raw audio, short video frame sampling + full audio track), live-probe hot-swappable drivers, deterministic safety approval gate, session attach, and dual-ring quota registry.",
+  "description": "BSLab Native OpenAI Codex & Claude Code Bridge for DeepSeek Harness (DSH) & DSH Go: native multimodal input (images, raw audio without ASR loss, short video frame sampling + full audio track), deterministic safety approval gate, session attach & dual-ring quota registry.",
   "author": "BSLab <https://bslab.cn>",
   "repository": {
     "type": "git",
@@ -17,6 +17,7 @@
     "index.js",
     "client.js",
     "cordis.patch.yml",
+    "assets/",
     "src/",
     "THIRD_PARTY_NOTICES.md",
     "README.md",
@@ -36,6 +37,7 @@
     "./package.json": "./package.json"
   },
   "dsh": {
+    "icon": "./assets/icon.svg",
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
