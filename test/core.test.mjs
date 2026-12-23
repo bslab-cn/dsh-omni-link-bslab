@@ -177,6 +177,27 @@ test("Codex 与 Claude 余量解析：按 windowDurationMins 智能区分 5 小�
   assert.ok(claudeSnap.weeklyResetAt.startsWith("2026-12-12T15:00:00"));
 });
 
+test("缺失用量保持未知而真实 0% 已用仍显示 100%余量", () => {
+  const codex = parseCodexRateLimits({ rateLimits: { primary: { usedPercent: null, windowDurationMins: 300 }, secondary: { usedPercent: 0, windowDurationMins: 10080 } } });
+  assert.equal(codex.fiveHour, null);
+  assert.equal(codex.weekly, 100);
+  const claude = parseClaudeSnapshotObject({ bucket: { primary: { usedPercent: "", windowDurationMins: 300 }, secondary: { usedPercent: 0, windowDurationMins: 10080 } } });
+  assert.equal(claude.fiveHour, null);
+  assert.equal(claude.weekly, 100);
+});
+
+test("较早的驱动探测不能覆盖较新的在线结果", async () => {
+  let releaseOld; let calls = 0;
+  const reg = new DriverRegistry();
+  reg.register({ id: "codex", probe: () => { calls++; return calls === 1 ? new Promise((r) => { releaseOld = r; }) : Promise.resolve({ installed: true, loggedIn: true, models: [{ id: "new" }] }); } });
+  const old = reg.probeOne("codex");
+  await reg.probeOne("codex", { force: true });
+  releaseOld({ installed: false, loggedIn: false, reason: "stale offline" });
+  await old;
+  assert.equal(reg.getState("codex").status, "online");
+  assert.equal(reg.getState("codex").models[0].id, "new");
+});
+
 test("活体探测注册表：退订自动隐身 + 连续异常 3 次熔断隔离且互不影响", async () => {
   const topologyHistory = [];
   const reg = new DriverRegistry({

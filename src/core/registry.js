@@ -8,6 +8,7 @@ export class DriverRegistry {
   constructor({ log = () => {}, onTopologyChange = () => {} } = {}) {
     this.drivers = new Map();
     this.states = new Map();
+    this.probeGeneration = new Map();
     this.log = log;
     this.onTopologyChange = onTopologyChange;
   }
@@ -71,6 +72,8 @@ export class DriverRegistry {
     const driver = this.drivers.get(driverId);
     const prev = this.states.get(driverId);
     if (!driver || !prev) return null;
+    const generation = (this.probeGeneration.get(driverId) || 0) + 1;
+    this.probeGeneration.set(driverId, generation);
     const prevOnline = prev.status === "online";
 
     if (typeof driver.isEnabled === "function" && !driver.isEnabled()) {
@@ -88,6 +91,7 @@ export class DriverRegistry {
 
     try {
       const res = await driver.probe(opts);
+      if (this.probeGeneration.get(driverId) !== generation) return this.states.get(driverId) || null;
       const online = Boolean(res?.installed && res?.loggedIn && res?.ok !== false);
       const next = {
         ...prev,
@@ -109,6 +113,7 @@ export class DriverRegistry {
       }
       return next;
     } catch (err) {
+      if (this.probeGeneration.get(driverId) !== generation) return this.states.get(driverId) || null;
       const failures = (prev.consecutiveFailures || 0) + 1;
       const next = {
         ...prev,

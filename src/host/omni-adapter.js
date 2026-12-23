@@ -105,6 +105,7 @@ export class OmniAdapter extends LlmAdapterBase {
     this.isMirrorToolAvailable = isMirrorToolAvailable;
     this.log = log;
     this._lastClaudeQuotaRefreshAt = 0;
+    this.sessionGenerations = new Map();
   }
 
   #maybeRefreshClaudeQuota() {
@@ -223,6 +224,9 @@ export class OmniAdapter extends LlmAdapterBase {
     const capturedRaw = provider === "codex" ? this.mediaInterceptor?.getCurrent?.() : null;
     const matchedMsg = capturedRaw ? matchCapturedMediaTurn(capturedRaw, options) : null;
     const capturedMedia = matchedMsg ? capturedRaw : null;
+    const generation = sessionId ? (this.sessionGenerations.get(sessionId) || 0) + 1 : 0;
+    if (sessionId) this.sessionGenerations.set(sessionId, generation);
+    const superseded = () => Boolean(sessionId && this.sessionGenerations.get(sessionId) !== generation);
     const activeRec = sessionId ? this.runs?.getActiveForSession?.(sessionId) : undefined;
     if (activeRec && !activeRec.done) {
       if (isPureReminderTail && (!capturedMedia || (capturedMedia.messageId && capturedMedia.messageId === activeRec.mediaMessageId))) {
@@ -268,6 +272,10 @@ export class OmniAdapter extends LlmAdapterBase {
         return;
       }
     }
+    if (superseded()) {
+      yield { type: "finish", reason: { kind: "aborted" } };
+      return;
+    }
 
     // 2. 校验驱动卡存活状态
     const driver = this.registry.get(provider);
@@ -288,6 +296,7 @@ export class OmniAdapter extends LlmAdapterBase {
 
     const cwd = (sessionId && this.sessionCwd?.(sessionId)) || this.getConfig?.()?.defaultWorkspaceRoot || process.cwd();
     const binding = sessionId ? this.sessions.getBinding(sessionId, provider) : null;
+    const bindingVersion = sessionId ? (this.sessions.getBindingVersion?.(sessionId) ?? 0) : 0;
     const sessionSummary = sessionId ? this.sessions.getSessionSummary(sessionId) : null;
     const lastDriver = sessionSummary?.lastDriver || "";
     const existingThreadId = binding?.threadId || "";
@@ -412,6 +421,11 @@ export class OmniAdapter extends LlmAdapterBase {
         ? options.system.trim()
         : "";
 
+      if (superseded()) {
+        rec.finish({ aborted: true });
+        yield* this.#driveSpan(rec, 0, mirrorAvailable, signal);
+        return;
+      }
       handoffToTurn = true;
       const turnPromise = driver
         .runTurn({
@@ -431,7 +445,8 @@ export class OmniAdapter extends LlmAdapterBase {
         .then((res) => {
           const activeNow = sessionId ? this.runs?.getActiveForSession?.(sessionId) : undefined;
           const superseded = Boolean(activeNow && activeNow.id !== rec.id);
-          if (sessionId && res?.threadId && !(rec.aborted && superseded)) {
+          const bindingStillOwned = !sessionId || (this.sessions.getBindingVersion?.(sessionId) ?? 0) === bindingVersion;
+          if (sessionId && res?.threadId && bindingStillOwned && !(rec.aborted && superseded)) {
             this.sessions.setBinding(sessionId, provider, { threadId: res.threadId, model, cwd });
           }
           if (res?.ok) {

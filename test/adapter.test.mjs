@@ -124,13 +124,14 @@ test("/omni 斜杠命令：status / rank / mode / attach / report / doctor / cle
   const registry = new DriverRegistry();
   const cfg = { approvalMode: "workspace-auto" };
 
+  let threads = [{ id: "thr_abc123456789", cwd: "/tmp/p", preview: "优化项目", updatedAt: "" }];
   const codexDriver = {
     id: "codex",
     displayName: "Codex",
     family: "openai",
     getServiceTier: () => "priority",
     setServiceTier: (v) => v,
-    listThreads: async () => [{ id: "thr_abc123456789", cwd: "/tmp/p", preview: "优化项目", updatedAt: "" }],
+    listThreads: async () => threads,
     probe: async () => ({ installed: true, loggedIn: true, ok: true, version: "0.177.1", models: [{ id: "gpt-6.3-astra", name: "GPT-6.3-Astra" }] })
   };
   registry.register(codexDriver);
@@ -157,10 +158,21 @@ test("/omni 斜杠命令：status / rank / mode / attach / report / doctor / cle
   assert.equal(r2.kind, "success");
   assert.deepEqual(slotsStore.read().ranking, ["claude-code", "codex"]);
 
+  await cmd.handler({ rawInput: "attach codex", sessionId: "s1" });
+  threads = [{ id: "newer-thread", cwd: "/tmp/new", preview: "新列表", updatedAt: "" }];
   const r3 = await cmd.handler({ rawInput: "attach codex 1", sessionId: "s1" });
   assert.equal(r3.kind, "success");
   assert.ok(r3.text.includes("thr_abc123456789"));
   assert.equal(sessions.getBinding("s1", "codex").threadId, "thr_abc123456789");
+  const outOfRange = await cmd.handler({ rawInput: "attach codex 9", sessionId: "s1" });
+  assert.match(outOfRange.text, /未修改绑定/);
+  assert.equal(sessions.getBinding("s1", "codex").threadId, "thr_abc123456789");
+  const unknownClear = await cmd.handler({ rawInput: "clear nope", sessionId: "s1" });
+  assert.match(unknownClear.text, /未知驱动名/);
+  assert.equal(sessions.getBinding("s1", "codex").threadId, "thr_abc123456789");
+  sessions.setBinding("s1", "claude-code", { threadId: "claude-old" });
+  await cmd.handler({ rawInput: "clear claude", sessionId: "s1" });
+  assert.equal(sessions.getBinding("s1", "claude-code"), null);
 
   const r4 = await cmd.handler({ rawInput: "mode strict", sessionId: "s1" });
   assert.equal(r4.kind, "success");
@@ -419,4 +431,17 @@ test("OmniAdapter：同会话旧子进程未结束时收到新用户指令，先
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("解绑与改绑都会递增绑定世代以拦截迟到回调", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-omni-binding-epoch-"));
+  try {
+    const sessions = new SessionStore(dir);
+    const first = sessions.getBindingVersion("s");
+    sessions.setBinding("s", "codex", { threadId: "old" });
+    const attached = sessions.getBindingVersion("s");
+    sessions.clearBinding("s", "codex");
+    assert.ok(attached > first);
+    assert.ok(sessions.getBindingVersion("s") > attached);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

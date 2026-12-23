@@ -148,9 +148,24 @@ test("DSH Go v1 manifest、原生手机面板交互与桌面 client.js 槽位加
     });
     assert.equal(slots.length, 1);
     assert.equal(slots[0].meta.id, "dsh-omni-control-pill");
+    const requireOnly = loaded.factory(() => null);
+    assert.equal(requireOnly.name, "dsh-omni-link-client");
+    assert.equal(typeof requireOnly.apply, "function");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("Omni DSH Go 桥替换后清理旧服务并重新挂载", () => {
+  let callback; let clean;
+  const ctx = { inject(_deps, fn) { callback = fn; }, effect(fn) { clean = fn(); } };
+  const bridge = registerOmniDshGoNative(ctx, {});
+  const service = () => { const panels = new Set(); return { panels, panel(id) { panels.add(id); return () => panels.delete(id); }, strip() { return () => {}; } }; };
+  const a = service(); const b = service();
+  callback({ dshGo: a }); assert.ok(a.panels.has("omni-panel"));
+  callback({ dshGo: b }); assert.equal(a.panels.size, 0); assert.ok(b.panels.has("omni-panel"));
+  callback({ dshGo: b }); assert.equal(b.panels.size, 1);
+  clean(); bridge.dispose(); assert.equal(b.panels.size, 0);
 });
 
 test("HTTP控制路由通过 webServer.register 挂载受401守卫、Claude refreshQuota 防陈旧倒灌", async () => {

@@ -212,12 +212,18 @@ export function registerOmniDshGoNative(ctx, deps = {}) {
     return { notifyChange, dispose };
   }
 
-  let mounted = false;
+  let mountedService = null;
+  const unmountService = () => {
+    while (disposers.length > 0) { const fn = disposers.pop(); try { if (typeof fn === "function") fn(); } catch {} }
+    mountedService = null;
+  };
   ctx.inject(["dshGo"], (sub) => {
-    if (disposed || mounted) return;
+    if (disposed) return;
     const dshGo = sub?.get?.("dshGo") ?? sub?.dshGo;
     if (!dshGo || typeof dshGo.panel !== "function") return;
-    mounted = true;
+    if (mountedService === dshGo) return;
+    if (mountedService) unmountService();
+    mountedService = dshGo;
 
     const track = (h) => {
       if (typeof h === "function") disposers.push(h);

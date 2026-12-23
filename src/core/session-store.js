@@ -13,7 +13,10 @@ export class SessionStore {
     this.stateDir = stateDir;
     this.filePath = path.join(stateDir, "sessions.json");
     this.mediaDir = path.join(stateDir, "media");
+    this.bindingVersions = new Map();
   }
+
+  getBindingVersion(sessionId) { return this.bindingVersions.get(String(sessionId || "").trim()) || 0; }
 
   readAll() {
     const raw = readJsonSafe(this.filePath, null);
@@ -52,12 +55,14 @@ export class SessionStore {
     all.sessions[sid] = entry;
     this.#pruneOld(all.sessions, 200);
     writeJsonAtomic(this.filePath, all);
+    this.bindingVersions.set(sid, this.getBindingVersion(sid) + 1);
     return entry.drivers[did];
   }
 
   clearBinding(sessionId, driverId) {
     const sid = String(sessionId || "").trim();
     if (!sid) return;
+    this.bindingVersions.set(sid, this.getBindingVersion(sid) + 1);
     const all = this.readAll();
     const entry = all.sessions[sid];
     if (!entry) return;

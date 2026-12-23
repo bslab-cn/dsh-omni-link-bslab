@@ -2,6 +2,7 @@
 window.__ModuleLoader__.load({
   id: "dsh-omni-link",
   factory: (require, exports, module) => {
+    const factoryExports = module?.exports ?? exports ?? {};
     const name = "dsh-omni-link-client";
     const inject = ["slots"];
     const CONTROL_API = "/api/dsh-omni-link/control";
@@ -380,9 +381,10 @@ window.__ModuleLoader__.load({
       else install();
     }
 
-    exports.name = name;
-    exports.inject = inject;
-    exports.apply = apply;
-    return module.exports;
+    factoryExports.name = name;
+    factoryExports.inject = inject;
+    factoryExports.apply = apply;
+    if (module && typeof module === "object") module.exports = factoryExports;
+    return factoryExports;
   }
 });

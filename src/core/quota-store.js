@@ -16,7 +16,8 @@ export function parseClaudeSnapshotObject(snap, now = Date.now()) {
   let weeklyResetAt = "";
 
   for (const b of slots) {
-    const used = Number(b.usedPercent);
+    const used = typeof b.usedPercent === "number" ? b.usedPercent
+      : typeof b.usedPercent === "string" && b.usedPercent.trim() ? Number(b.usedPercent) : NaN;
     const remain = Number.isFinite(used) ? Math.max(0, Math.min(100, Math.round(100 - used))) : null;
     const mins = Number(b.windowDurationMins);
     const resetSec = Number(b.resetsAt);
@@ -94,7 +95,8 @@ export function parseCodexRateLimits(rawResponse, now = Date.now()) {
   let weeklyResetAt = "";
 
   for (const b of buckets) {
-    const used = Number(b.usedPercent);
+    const used = typeof b.usedPercent === "number" ? b.usedPercent
+      : typeof b.usedPercent === "string" && b.usedPercent.trim() ? Number(b.usedPercent) : NaN;
     const remain = Number.isFinite(used) ? Math.max(0, Math.min(100, Math.round(100 - used))) : null;
     const mins = Number(b.windowDurationMins);
     const resetSec = Number(b.resetsAt);
