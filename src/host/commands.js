@@ -209,9 +209,11 @@ export function createOmniCommandDefinition(deps) {
           if (!driver || typeof driver.listThreads !== "function") {
             return reply(`驱动 \`${driverId}\` 当前未提供历史会话列表能力。`);
           }
-          const list = await driver.listThreads(12);
+          const listKey = `${sessionId}\0${driverId}`;
+          const pinned = /^\d+$/.test(targetArg) ? displayedAttachLists.get(listKey) : null;
+          const list = pinned || await driver.listThreads(12);
           if (!targetArg) {
-            if (sessionId) displayedAttachLists.set(`${sessionId}\0${driverId}`, list.slice());
+            if (sessionId) displayedAttachLists.set(listKey, list.slice());
             if (list.length === 0) return reply(`未发现本机 \`${driverId}\` 历史会话。`);
             const rows = list.map((t, i) => `| ${i + 1} | \`${t.id.slice(0, 12)}…\` | ${t.cwd || "—"} | ${t.preview} |`);
             return reply([
@@ -226,14 +228,15 @@ export function createOmniCommandDefinition(deps) {
           let picked = null;
           let tid = targetArg;
           if (/^\d+$/.test(targetArg)) {
-            const snapshot = displayedAttachLists.get(`${sessionId}\0${driverId}`) || list;
-            if (!Number.isInteger(idx) || idx < 1 || idx > snapshot.length) return reply(`编号超出当前列表范围（1–${snapshot.length}），未修改绑定。`);
+            const snapshot = pinned || list;
+            if (!Number.isInteger(idx) || idx < 1 || idx > snapshot.length) return fail(`编号超出当前列表范围（1–${snapshot.length}），未修改绑定。`);
             picked = snapshot[idx - 1];
             tid = picked.id;
           } else {
             const matches = list.filter((t) => t.id === targetArg || t.id.startsWith(targetArg));
-            if (matches.length > 1) return reply("线程 ID 前缀有歧义，请输入完整线程 ID；绑定未修改。");
+            if (matches.length > 1) return fail("线程 ID 前缀有歧义，请输入完整线程 ID；绑定未修改。");
             picked = matches[0] || null;
+            if (picked) tid = picked.id;
           }
           sessions.setBinding(sessionId, driverId, { threadId: tid, cwd: picked?.cwd || "" });
           return reply(`✅ 已将本机 \`${driverId}\` 线程 \`${tid}\` 绑定至当前 DSH 会话，切换至 \`${driverId}\` 发送消息即可续聊。`);
@@ -248,7 +251,7 @@ export function createOmniCommandDefinition(deps) {
           if (!sessionId) return reply("请在具体会话内执行 `/omni clear`。");
           const requested = String(args[0] || "").toLowerCase();
           const clearId = requested === "claude" ? "claude-code" : requested;
-          if (clearId && !["codex", "claude-code"].includes(clearId)) return reply(`未知驱动名 \`${requested}\`，绑定未修改。`);
+          if (clearId && !["codex", "claude-code"].includes(clearId)) return fail(`未知驱动名 \`${requested}\`，绑定未修改。`);
           sessions.clearBinding(sessionId, clearId || undefined);
           return reply(`✅ 已清理当前会话的外部线程绑定${clearId ? `（仅 \`${clearId}\`）` : "（全部驱动）"}。`);
         }

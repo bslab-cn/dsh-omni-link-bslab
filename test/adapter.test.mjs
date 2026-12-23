@@ -124,6 +124,7 @@ test("/omni 斜杠命令：status / rank / mode / attach / report / doctor / cle
   const registry = new DriverRegistry();
   const cfg = { approvalMode: "workspace-auto" };
 
+  let listCalls = 0;
   let threads = [{ id: "thr_abc123456789", cwd: "/tmp/p", preview: "优化项目", updatedAt: "" }];
   const codexDriver = {
     id: "codex",
@@ -131,7 +132,7 @@ test("/omni 斜杠命令：status / rank / mode / attach / report / doctor / cle
     family: "openai",
     getServiceTier: () => "priority",
     setServiceTier: (v) => v,
-    listThreads: async () => threads,
+    listThreads: async () => { listCalls++; return threads; },
     probe: async () => ({ installed: true, loggedIn: true, ok: true, version: "0.177.1", models: [{ id: "gpt-6.3-astra", name: "GPT-6.3-Astra" }] })
   };
   registry.register(codexDriver);
@@ -161,18 +162,26 @@ test("/omni 斜杠命令：status / rank / mode / attach / report / doctor / cle
   await cmd.handler({ rawInput: "attach codex", sessionId: "s1" });
   threads = [{ id: "newer-thread", cwd: "/tmp/new", preview: "新列表", updatedAt: "" }];
   const r3 = await cmd.handler({ rawInput: "attach codex 1", sessionId: "s1" });
+  assert.equal(listCalls, 1, "编号接管沿用当前会话已展示的快照");
   assert.equal(r3.kind, "success");
   assert.ok(r3.text.includes("thr_abc123456789"));
   assert.equal(sessions.getBinding("s1", "codex").threadId, "thr_abc123456789");
+  const rangeFail = await cmd.handler({ rawInput: "attach codex 99", sessionId: "s1" });
+  assert.equal(rangeFail.kind, "error");
   const outOfRange = await cmd.handler({ rawInput: "attach codex 9", sessionId: "s1" });
   assert.match(outOfRange.text, /未修改绑定/);
   assert.equal(sessions.getBinding("s1", "codex").threadId, "thr_abc123456789");
   const unknownClear = await cmd.handler({ rawInput: "clear nope", sessionId: "s1" });
+  assert.equal(unknownClear.kind, "error");
   assert.match(unknownClear.text, /未知驱动名/);
   assert.equal(sessions.getBinding("s1", "codex").threadId, "thr_abc123456789");
   sessions.setBinding("s1", "claude-code", { threadId: "claude-old" });
   await cmd.handler({ rawInput: "clear claude", sessionId: "s1" });
   assert.equal(sessions.getBinding("s1", "claude-code"), null);
+  threads = [{ id: "changed-thread", cwd: "/tmp/c", preview: "C", updatedAt: "" }];
+  const prefix = await cmd.handler({ rawInput: "attach codex changed", sessionId: "s1" });
+  assert.equal(prefix.kind, "success");
+  assert.equal(sessions.getBinding("s1", "codex").threadId, "changed-thread");
 
   const r4 = await cmd.handler({ rawInput: "mode strict", sessionId: "s1" });
   assert.equal(r4.kind, "success");
