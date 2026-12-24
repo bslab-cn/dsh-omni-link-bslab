@@ -1,4 +1,4 @@
-# BSLab · DSH Omni Link — Native Codex & Claude Multimodal Bridge (`dsh-omni-link-bslab` v0.1.1)
+# BSLab · DSH Omni Link — Native Codex & Claude Multimodal Bridge (`dsh-omni-link-bslab` v0.1.2)
 
 > [简体中文](./README.md) | **English** | Website: [bslab.cn](https://bslab.cn)
 >
@@ -24,7 +24,17 @@ dsh plugin add dsh-omni-link-bslab
 - Locally installed & authenticated `codex` CLI and/or `claude` CLI.
 - `ffmpeg` on `PATH` for audio transcoding and short-video frame/audio extraction.
 
-## Changelog (v0.1.0)
+## Changelog
+
+### v0.1.2
+- Refreshed bilingual documentation and marketplace metadata with dual-language value proposition, search keywords, and dual icon declarations.
+
+### v0.1.1
+- Formally renamed and unified the public package and module identifiers to `dsh-omni-link-bslab`, aligning repository metadata.
+- Validated `/omni attach` target indices and bound sessions using full thread IDs.
+- Fixed Omni session race conditions, binding writeback, and driver status reporting.
+
+### v0.1.0
 - Initial public release (pure ESM, zero runtime npm dependencies, cross-platform).
 - Native Codex `app-server` multimodal input (images, raw audio, short video frames + full audio track, mixed prompts).
 - Bidirectional Claude Code `stream-json` driver with deterministic safety approval bridge.
@@ -35,4 +45,4 @@ dsh plugin add dsh-omni-link-bslab
 npm test
 ```
 
-MIT License · BSLab ([bslab.cn](https://bslab.cn))
+MIT License · BSLab ([GitHub](https://github.com/bslab-cn/dsh-omni-link-bslab))

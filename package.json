@@ -1,7 +1,7 @@
 {
   "name": "dsh-omni-link-bslab",
-  "version": "0.1.1",
-  "description": "BSLab Native OpenAI Codex & Claude Code Bridge for DeepSeek Harness (DSH) & DSH Go: native multimodal input (images, raw audio without ASR loss, short video frame sampling + full audio track), deterministic safety approval gate, session attach & dual-ring quota registry.",
+  "version": "0.1.2",
+  "description": "DSH 与 DSH Go 原生 Codex & Claude Code 全模态桥接（BSLab）：直传图片、原声语音（免 ASR 损耗）与短视频（抽帧+完整音轨），内置高危审批红线、历史会话接管与双环余量统计。 | Native OpenAI Codex & Claude Code Bridge for DeepSeek Harness (DSH) & DSH Go: images, raw audio without ASR loss, short video frame sampling + audio track, safety approval gate, session attach & dual-ring quota registry.",
   "author": "BSLab <https://bslab.cn>",
   "repository": {
     "type": "git",
@@ -12,6 +12,7 @@
     "url": "https://github.com/bslab-cn/dsh-omni-link-bslab/issues"
   },
   "type": "module",
+  "icon": "./assets/icon.svg",
   "main": "./index.js",
   "files": [
     "index.js",
@@ -117,6 +118,7 @@
     "dsh",
     "dsh-plugin",
     "deepseek-harness",
+    "bslab",
     "claude-code",
     "claude",
     "codex",
@@ -131,7 +133,23 @@
     "multimodal",
     "audio",
     "video",
-    "voice"
+    "voice",
+    "session-attach",
+    "多脑总控",
+    "双驱动",
+    "全模态",
+    "原声语音",
+    "短视频理解",
+    "看图提问",
+    "免转文字",
+    "安全审批",
+    "高危拦截",
+    "会话接管",
+    "余量统计",
+    "限流监控",
+    "手机联动",
+    "模型桥接",
+    "效率工具"
   ],
   "license": "MIT"
 }

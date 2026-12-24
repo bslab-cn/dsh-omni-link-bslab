@@ -1,4 +1,4 @@
-# BSLab · DSH Omni Link — Codex & Claude 原生全模态桥接 (`dsh-omni-link-bslab` v0.1.1)
+# BSLab · DSH Omni Link — Codex & Claude 原生全模态桥接 (`dsh-omni-link-bslab` v0.1.2)
 
 > **简体中文** | [English](./README.en.md) | 官网：[bslab.cn](https://bslab.cn)
 >
@@ -44,7 +44,17 @@ dsh plugin add dsh-omni-link-bslab
 
 ---
 
-## 更新日志（v0.1.0）
+## 更新日志
+
+### v0.1.2
+- 翻新中英文说明书与市场元数据：补齐高转化双语简介、检索热词与顶层/DSH 图标双写。
+
+### v0.1.1
+- 正式更名并统一公开版包名与模块标识为 `dsh-omni-link-bslab`，对齐仓库元数据。
+- 校验 `/omni attach` 接管编号并改为绑定完整线程 ID。
+- 修复 Omni 会话竞争、绑定回写与驱动状态异常。
+
+### v0.1.0
 - 首发干净公开核心版（纯 ESM，零外部运行时依赖，跨平台支持 macOS / Linux / Windows）。
 - 完整打通 OpenAI Codex `app-server` 原生图片、原声语音与短视频（抽帧＋完整音轨）混发输入，支持 DSH Go 手机端端到端实机验证。
 - 完整支持 Claude Code `stream-json` 双向流与权限审批桥。
@@ -55,4 +65,4 @@ dsh plugin add dsh-omni-link-bslab
 npm test
 ```
 
-MIT License · BSLab ([bslab.cn](https://bslab.cn))
+MIT License · BSLab（[GitHub](https://github.com/bslab-cn/dsh-omni-link-bslab)）
