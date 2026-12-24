@@ -1,4 +1,4 @@
-# BSLab · DSH Omni Link — Codex & Claude 原生全模态桥接 (`dsh-omni-link` v0.1.0)
+# BSLab · DSH Omni Link — Codex & Claude 原生全模态桥接 (`dsh-omni-link-bslab` v0.1.1)
 
 > **简体中文** | [English](./README.en.md) | 官网：[bslab.cn](https://bslab.cn)
 >
@@ -21,7 +21,7 @@
 ## 快速安装
 
 ```bash
-dsh plugin add dsh-omni-link
+dsh plugin add dsh-omni-link-bslab
 ```
 
 ### 前置依赖

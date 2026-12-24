@@ -1,4 +1,4 @@
-# BSLab · DSH Omni Link — Native Codex & Claude Multimodal Bridge (`dsh-omni-link` v0.1.0)
+# BSLab · DSH Omni Link — Native Codex & Claude Multimodal Bridge (`dsh-omni-link-bslab` v0.1.1)
 
 > [简体中文](./README.md) | **English** | Website: [bslab.cn](https://bslab.cn)
 >
@@ -17,7 +17,7 @@
 ## Quick Install
 
 ```bash
-dsh plugin add dsh-omni-link
+dsh plugin add dsh-omni-link-bslab
 ```
 
 ### Requirements

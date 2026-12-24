@@ -285,7 +285,7 @@ export class CodexDriver {
 
     this.readyPromise = (async () => {
       const initRes = await this.#requestRaw("initialize", {
-        clientInfo: { name: "dsh-omni-link", version: "0.1.0" },
+        clientInfo: { name: "dsh-omni-link-bslab", version: "0.1.1" },
         capabilities: { experimentalApi: true }
       }, 15_000);
       this.#notifyRaw("initialized", {});

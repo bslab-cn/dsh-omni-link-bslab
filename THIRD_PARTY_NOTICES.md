@@ -1,6 +1,6 @@
 # Third-Party Notices
 
-This package (`dsh-omni-link`) has **zero third-party runtime npm dependencies** and bundles no third-party source code. It uses only Node.js built-in modules and optional peer integration with the DeepSeek Harness (DSH) host packages:
+This package (`dsh-omni-link-bslab`) has **zero third-party runtime npm dependencies** and bundles no third-party source code. It uses only Node.js built-in modules and optional peer integration with the DeepSeek Harness (DSH) host packages:
 
 - `@deepseek-ai/cordis` (optional peer dependency)
 - `@deepseek-ai/dsh-llm` (optional peer dependency)

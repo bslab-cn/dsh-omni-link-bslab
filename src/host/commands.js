@@ -20,7 +20,7 @@ function renderStatusMarkdown({ registry, slotsStore, quotaStore, getConfig, cod
   const pools = quotaStore.listAvailablePools();
 
   const lines = [
-    "### DSH Omni Link 多脑总控状态（`dsh-omni-link`）",
+    "### DSH Omni Link 多脑总控状态（`dsh-omni-link-bslab`）",
     `- **安全审批策略**：\`${cfg.approvalMode}\`（断网代理 / 越区写入 / \`rm -rf\` / \`git push\` / 敏感凭据硬红线始终强制拦截）`,
     `- **Codex 通道档位**：\`${codexDriver?.getServiceTier?.() || "default"}\``,
     `- **当前优先顺位**：${slots.ranking.map((x, i) => `${i + 1}. \`${x}\``).join(" → ")}`,
@@ -56,7 +56,7 @@ function renderStatusMarkdown({ registry, slotsStore, quotaStore, getConfig, cod
 
 function renderReportMarkdown(report) {
   if (!report.rows.length) {
-    return `### ${report.month} 月度战绩账本\n\n本月尚无经由 \`dsh-omni-link\` 发起的调用记录。`;
+    return `### ${report.month} 月度战绩账本\n\n本月尚无经由 \`dsh-omni-link-bslab\` 发起的调用记录。`;
   }
   const s = report.summary || { totalRuns: 0, okRuns: 0, errorRuns: 0, rateLimits: 0 };
   const lines = [

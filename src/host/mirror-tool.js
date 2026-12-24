@@ -102,7 +102,7 @@ export function defineOmniMirrorTool({ runs }) {
   const spec = {
     name: MIRROR_TOOL_NAME,
     description:
-      "Internal to dsh-omni-link: mirrors one completed tool step executed by a plugged-in official driver (Codex / Claude Code / etc.) as a native DSH tool card. Emitted automatically by OmniAdapter — do not call manually.",
+      "Internal to dsh-omni-link-bslab: mirrors one completed tool step executed by a plugged-in official driver (Codex / Claude Code / etc.) as a native DSH tool card. Emitted automatically by OmniAdapter — do not call manually.",
     parameters: {
       run: { type: "string", required: true, description: "RunRecording id." },
       step: { type: "number", required: true, description: "Recorded event index." },

@@ -1,6 +1,6 @@
 - insert:
     - id: omni-link
-      name: "dsh-omni-link"
+      name: "dsh-omni-link-bslab"
       config:
         enabled: true
         approvalMode: "workspace-auto"

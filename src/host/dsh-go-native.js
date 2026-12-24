@@ -1,4 +1,4 @@
-// DSH Go native plugin integration (protocol v1) for dsh-omni-link.
+// DSH Go native plugin integration (protocol v1) for dsh-omni-link-bslab.
 // Mounts only when dsh-go-bridge exposes `ctx.dshGo`; pure desktop hosts ignore it.
 
 const MAX_STRIP_LEN = 24;

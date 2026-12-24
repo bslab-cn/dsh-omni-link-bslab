@@ -132,7 +132,7 @@ test("DSH Go v1 manifest、原生手机面板交互与桌面 client.js 槽位加
       document: fakeDoc,
       console
     });
-    assert.equal(loaded.id, "dsh-omni-link");
+    assert.equal(loaded.id, "dsh-omni-link-bslab");
     const slots = [];
     const exportsObj = {};
     const mod = loaded.factory(
@@ -149,7 +149,7 @@ test("DSH Go v1 manifest、原生手机面板交互与桌面 client.js 槽位加
     assert.equal(slots.length, 1);
     assert.equal(slots[0].meta.id, "dsh-omni-control-pill");
     const requireOnly = loaded.factory(() => null);
-    assert.equal(requireOnly.name, "dsh-omni-link-client");
+    assert.equal(requireOnly.name, "dsh-omni-link-bslab-client");
     assert.equal(typeof requireOnly.apply, "function");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

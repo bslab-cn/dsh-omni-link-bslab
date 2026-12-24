@@ -22,9 +22,9 @@ import { createCodexMediaInterceptor } from "./src/host/media-input.js";
 import { defineOmniMirrorTool } from "./src/host/mirror-tool.js";
 import { OmniAdapter } from "./src/host/omni-adapter.js";
 
-export const name = "dsh-omni-link";
+export const name = "dsh-omni-link-bslab";
 export const inject = ["llm", "commands"];
-export const CONTROL_API_PATH = "/api/dsh-omni-link/control";
+export const CONTROL_API_PATH = "/api/dsh-omni-link-bslab/control";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const RUNTIME_LOG_PATH = path.join(__dirname, "runtime.log");

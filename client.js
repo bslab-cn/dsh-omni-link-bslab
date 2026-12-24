@@ -1,12 +1,12 @@
-// DSH Desktop lightweight control popover for dsh-omni-link (zero idle polling).
+// DSH Desktop lightweight control popover for dsh-omni-link-bslab (zero idle polling).
 window.__ModuleLoader__.load({
-  id: "dsh-omni-link",
+  id: "dsh-omni-link-bslab",
   factory: (require, exports, module) => {
     const factoryExports = module?.exports ?? exports ?? {};
-    const name = "dsh-omni-link-client";
+    const name = "dsh-omni-link-bslab-client";
     const inject = ["slots"];
-    const CONTROL_API = "/api/dsh-omni-link/control";
-    const STYLE_ID = "dsh-omni-link-client-style";
+    const CONTROL_API = "/api/dsh-omni-link-bslab/control";
+    const STYLE_ID = "dsh-omni-link-bslab-client-style";
 
     const CSS = `
 .dol-pill-btn {
@@ -369,7 +369,7 @@ window.__ModuleLoader__.load({
             if (typeof off === "function") disposers.push(off);
             else if (off?.dispose) disposers.push(() => off.dispose());
           } catch (err) {
-            console.warn("[dsh-omni-link] failed to mount control pill:", err);
+            console.warn("[dsh-omni-link-bslab] failed to mount control pill:", err);
           }
         }
         return () => {

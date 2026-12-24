@@ -153,7 +153,7 @@ test("/omni 斜杠命令：status / rank / mode / attach / report / doctor / cle
 
   const r1 = await cmd.handler({ rawInput: "status", sessionId: "s1" });
   assert.equal(r1.kind, "success");
-  assert.ok(r1.text.includes("dsh-omni-link"));
+  assert.ok(r1.text.includes("dsh-omni-link-bslab"));
 
   const r2 = await cmd.handler({ rawInput: "rank claude-code codex", sessionId: "s1" });
   assert.equal(r2.kind, "success");
