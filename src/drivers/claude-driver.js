@@ -213,6 +213,198 @@ export function resolveClaudeAutoCompactPct({ configuredPct = 0, contextWindow =
   return Number(contextWindow) >= 500_000 ? 20 : 65;
 }
 
+const MAX_THREAD_HEADER_BYTES = 16 * 1024;
+const MAX_PREVIEW_CHARS = 60;
+const MAX_CWD_RESOLVE_STEPS = 512;
+
+/**
+ * 将 Claude 项目编码目录名（如 -Users-foo-dsh-muscle-go）按真实文件系统反解回原始路径。
+ * 优先匹配磁盘上真实存在的带连字符目录名；无法完整匹配时兜底简单替换。
+ */
+export function resolveEncodedProjectCwd(encodedProj = "", { existsSync = fs.existsSync } = {}) {
+  const raw = String(encodedProj || "").trim();
+  if (!raw) return "";
+  if (!raw.startsWith("-")) return raw.replace(/-/g, "/");
+  const parts = raw.replace(/^-/, "").split("-");
+  if (parts.length === 0) return "/";
+
+  let steps = 0;
+  const failed = new Set();
+
+  const walk = (base, idx) => {
+    if (idx === parts.length) return base;
+    const key = `${base}\0${idx}`;
+    if (failed.has(key) || steps >= MAX_CWD_RESOLVE_STEPS) return null;
+
+    // 优先尝试最长的连字符拼接目录名，避免把 dsh-muscle-go 误拆成 dsh/muscle/go
+    for (let end = parts.length; end > idx; end -= 1) {
+      if (steps >= MAX_CWD_RESOLVE_STEPS) return null;
+      const name = parts.slice(idx, end).join("-");
+      if (!name) continue;
+      steps += 1;
+      const candidate = path.join(base, name);
+      try {
+        if (existsSync(candidate)) {
+          const hit = walk(candidate, end);
+          if (hit) return hit;
+        }
+      } catch {}
+    }
+
+    // 兼容隐藏目录被编码为 "--name"（如 /.dsh -> --dsh）
+    if (parts[idx] === "" && idx + 1 < parts.length) {
+      for (let end = parts.length; end > idx + 1; end -= 1) {
+        if (steps >= MAX_CWD_RESOLVE_STEPS) return null;
+        const hiddenName = `.${parts.slice(idx + 1, end).join("-")}`;
+        if (hiddenName === ".") continue;
+        steps += 1;
+        const candidate = path.join(base, hiddenName);
+        try {
+          if (existsSync(candidate)) {
+            const hit = walk(candidate, end);
+            if (hit) return hit;
+          }
+        } catch {}
+      }
+    }
+
+    failed.add(key);
+    return null;
+  };
+
+  return walk("/", 0) || raw.replace(/^-/, "/").replace(/-/g, "/");
+}
+
+function cleanUserPreviewText(rawText = "") {
+  let s = String(rawText || "");
+  if (!s) return "";
+  s = s.replace(
+    /<(system-reminder|local-command-caveat|local-command-stdout|local-command-stderr|command-name|command-message|command-args|environment_context|user_instructions|available_skills|ide_opened_file|ide_selection|user_information|SYSTEM_MESSAGE)\b[^>]*>[\s\S]*?<\/\1>/gi,
+    " "
+  );
+  s = s.replace(
+    /<(system-reminder|local-command-caveat|local-command-stdout|local-command-stderr|environment_context|user_instructions|available_skills|user_information|SYSTEM_MESSAGE)\b[^>]*>[\s\S]*$/gi,
+    " "
+  );
+  s = s.replace(/<\/?[A-Za-z_][A-Za-z0-9:_-]*(?:\s+[^>]*)?>/g, " ");
+  s = s.replace(/\s+/g, " ").trim();
+  if (!s) return "";
+  const chars = Array.from(s);
+  return chars.length > MAX_PREVIEW_CHARS
+    ? `${chars.slice(0, MAX_PREVIEW_CHARS - 1).join("").trimEnd()}…`
+    : s;
+}
+
+function extractUserTextFromEntry(entry) {
+  if (!entry || typeof entry !== "object") return "";
+  if (entry.isMeta === true || entry.isCompactSummary === true) return "";
+  const role = entry.message?.role || entry.type;
+  if (role !== "user") return "";
+  const content = entry.message?.content;
+  if (typeof content === "string") return cleanUserPreviewText(content);
+  if (Array.isArray(content)) {
+    const parts = [];
+    for (const block of content) {
+      if (block?.type === "text" && typeof block.text === "string") {
+        parts.push(block.text);
+      }
+    }
+    return cleanUserPreviewText(parts.join(" "));
+  }
+  return "";
+}
+
+/**
+ * 轻量定长读取会话 JSONL 头部（默认最多 16KB），提取真实 cwd 与首条用户消息摘要。
+ */
+export function readClaudeThreadHeader(filePath, maxBytes = MAX_THREAD_HEADER_BYTES) {
+  let fd;
+  let bytesRead = 0;
+  const buf = Buffer.allocUnsafe(maxBytes);
+  try {
+    fd = fs.openSync(filePath, "r");
+    bytesRead = fs.readSync(fd, buf, 0, maxBytes, 0);
+  } catch {
+    return { cwd: "", preview: "" };
+  } finally {
+    if (fd !== undefined) {
+      try { fs.closeSync(fd); } catch {}
+    }
+  }
+  if (bytesRead <= 0) return { cwd: "", preview: "" };
+
+  const slice = buf.subarray(0, bytesRead);
+  const raw = slice.toString("utf8");
+  const lines = raw.split(/\r?\n/);
+  if (bytesRead === maxBytes && slice[bytesRead - 1] !== 0x0a) {
+    lines.pop();
+  }
+
+  let cwd = "";
+  let preview = "";
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    let entry;
+    try {
+      entry = JSON.parse(trimmed);
+    } catch {
+      continue;
+    }
+    if (!cwd && typeof entry?.cwd === "string" && entry.cwd.trim()) {
+      cwd = entry.cwd.trim();
+    }
+    if (!preview) {
+      const candidate = extractUserTextFromEntry(entry);
+      if (candidate) preview = candidate;
+    }
+    if (cwd && preview) break;
+  }
+
+  if (!cwd) {
+    const m = /"cwd"\s*:\s*"((?:\\.|[^"\\])*)"/.exec(raw);
+    if (m) {
+      try {
+        const parsed = JSON.parse(`"${m[1]}"`);
+        if (typeof parsed === "string" && parsed.trim()) cwd = parsed.trim();
+      } catch {}
+    }
+  }
+
+  return { cwd, preview };
+}
+
+/**
+ * 归一化 Claude 配额快照的跨周期过期状态：
+ * 周重置点已过且快照早于该重置点，或 5h 与周窗口均已过期时，标记 stale: true 与待刷新说明。
+ */
+export function normalizeClaudeQuotaStaleness(quota, now = Date.now()) {
+  if (!quota || typeof quota !== "object") return quota;
+  const updatedMs = quota.updatedAt ? Date.parse(quota.updatedAt) : NaN;
+  const fiveHourResetMs = quota.fiveHourResetAt ? Date.parse(quota.fiveHourResetAt) : NaN;
+  const weeklyResetMs = quota.weeklyResetAt ? Date.parse(quota.weeklyResetAt) : NaN;
+  const fiveHourExpired = Number.isFinite(fiveHourResetMs) && fiveHourResetMs <= now;
+  const weeklyExpired = Number.isFinite(weeklyResetMs) && weeklyResetMs <= now;
+  const weeklyCrossedCycle = weeklyExpired && (!Number.isFinite(updatedMs) || updatedMs < weeklyResetMs);
+  const fiveHourCrossedCycle = fiveHourExpired && (!Number.isFinite(updatedMs) || updatedMs < fiveHourResetMs);
+  const bothWindowsExpired = fiveHourExpired && weeklyExpired;
+  if (!weeklyCrossedCycle && !bothWindowsExpired) {
+    return quota;
+  }
+  const prevNote = typeof quota.note === "string" ? quota.note.trim() : "";
+  const expiredTag = "重置周期已过待刷新";
+  const note = prevNote
+    ? (prevNote.includes("待刷新") ? prevNote : `${prevNote} · ${expiredTag}`)
+    : expiredTag;
+  return {
+    ...quota,
+    stale: true,
+    ...(weeklyCrossedCycle ? { weeklyExpired: true } : {}),
+    ...(fiveHourCrossedCycle ? { fiveHourExpired: true } : {}),
+    note
+  };
+}
+
 export class ClaudeDriver {
   constructor({ getConfig, quotaStore, approvalBridge, turnIdleTimeoutMs = DEFAULT_CLAUDE_IDLE_TIMEOUT_MS, log = () => {}, spawnFn = defaultSpawn, execFileFn = execFileAsync, catalogDir, readLocalQuotaFn = null }) {
     this.id = "claude-code";
@@ -268,7 +460,8 @@ export class ClaudeDriver {
       this.cachedModels = models;
 
       // 可选读取外部注入的配额快照读取器（默认无平台私有依赖）
-      const localQuota = typeof this.readLocalQuotaFn === "function" ? this.readLocalQuotaFn() : null;
+      const rawLocalQuota = typeof this.readLocalQuotaFn === "function" ? this.readLocalQuotaFn() : null;
+      const localQuota = rawLocalQuota ? normalizeClaudeQuotaStaleness(rawLocalQuota) : null;
       const prev = this.quotaStore?.read()?.pools?.["claude-code"];
       const quota = localQuota
         ? {
@@ -316,21 +509,36 @@ export class ClaudeDriver {
 
   refreshQuota(now = Date.now()) {
     if (!this.isEnabled()) return null;
-    const localQuota = typeof this.readLocalQuotaFn === "function" ? this.readLocalQuotaFn(undefined, now) : null;
-    if (localQuota && this.quotaStore) {
-      const existing = this.quotaStore.read().pools?.["claude-code"];
+    const rawLocalQuota = typeof this.readLocalQuotaFn === "function" ? this.readLocalQuotaFn(undefined, now) : null;
+    const existing = this.quotaStore?.read()?.pools?.["claude-code"];
+    if (!rawLocalQuota) {
+      if (existing && this.quotaStore) {
+        const normalizedExisting = normalizeClaudeQuotaStaleness(existing, now);
+        if (normalizedExisting !== existing) {
+          this.quotaStore.setPool("claude-code", normalizedExisting);
+          return normalizedExisting;
+        }
+      }
+      return null;
+    }
+    const localQuota = normalizeClaudeQuotaStaleness(rawLocalQuota, now);
+    if (this.quotaStore) {
       const existingTs = existing?.updatedAt ? Date.parse(existing.updatedAt) : NaN;
       const incomingTs = localQuota.updatedAt ? Date.parse(localQuota.updatedAt) : NaN;
       const existingFiveHourExpired = Boolean(
         existing?.fiveHourResetAt && Date.parse(existing.fiveHourResetAt) <= now
       );
+      const existingWeeklyExpired = Boolean(
+        existing?.weeklyResetAt && Date.parse(existing.weeklyResetAt) <= now
+      );
+      const existingWindowExpired = existingFiveHourExpired || existingWeeklyExpired;
       // 防止陈旧的离线托盘缓存倒灌覆盖本进程刚收到的实时 rate_limit_event 数据；
-      // 但若旧记录的 5h 重置点已过，必须允许用新快照刷新，避免一直停留在过期旧值。
+      // 但若旧记录的 5h/周重置点已过，必须允许用新快照刷新，避免一直停留在过期旧值。
       const existingHasRealNumbers =
         existing && (typeof existing.weekly === "number" || typeof existing.fiveHour === "number" || existing.rateLimited);
       if (
         existingHasRealNumbers &&
-        !existingFiveHourExpired &&
+        !existingWindowExpired &&
         Number.isFinite(existingTs) &&
         Number.isFinite(incomingTs) &&
         incomingTs < existingTs
@@ -344,14 +552,16 @@ export class ClaudeDriver {
 
   /**
    * 读取本机 Claude Code 近期会话（供 /omni attach 一键接管历史对话）。
+   * 仅对按 mtime 降序截断后的前 limit 条文件定长读取头部 16KB，避免扫描全量长会话。
    */
-  async listThreads(limit = 12) {
-    const root = path.join(os.homedir(), ".claude", "projects");
-    const items = [];
+  async listThreads(limit = 12, projectsDir = path.join(os.homedir(), ".claude", "projects")) {
+    const maxItems = Math.max(0, Number(limit) || 0);
+    if (maxItems === 0) return [];
+    const candidates = [];
     try {
-      if (!fs.existsSync(root)) return [];
-      for (const proj of fs.readdirSync(root)) {
-        const dir = path.join(root, proj);
+      if (!fs.existsSync(projectsDir)) return [];
+      for (const proj of fs.readdirSync(projectsDir)) {
+        const dir = path.join(projectsDir, proj);
         let st;
         try { st = fs.statSync(dir); } catch { continue; }
         if (!st.isDirectory()) continue;
@@ -360,18 +570,25 @@ export class ClaudeDriver {
           const full = path.join(dir, f);
           try {
             const fst = fs.statSync(full);
-            items.push({
+            candidates.push({
+              full,
               id: f.replace(/\.jsonl$/, ""),
-              cwd: proj.replace(/^-/, "/").replace(/-/g, "/"),
-              preview: `Claude 会话 ${f.slice(0, 8)}`,
-              updatedAt: new Date(fst.mtimeMs).toISOString(),
+              proj,
               mtimeMs: fst.mtimeMs
             });
           } catch {}
         }
       }
-      items.sort((a, b) => b.mtimeMs - a.mtimeMs);
-      return items.slice(0, limit).map(({ mtimeMs, ...rest }) => rest);
+      candidates.sort((a, b) => b.mtimeMs - a.mtimeMs);
+      return candidates.slice(0, maxItems).map((item) => {
+        const header = readClaudeThreadHeader(item.full);
+        return {
+          id: item.id,
+          cwd: header.cwd || resolveEncodedProjectCwd(item.proj),
+          preview: header.preview || `Claude 会话 ${item.id.slice(0, 8)}`,
+          updatedAt: new Date(item.mtimeMs).toISOString()
+        };
+      });
     } catch {
       return [];
     }

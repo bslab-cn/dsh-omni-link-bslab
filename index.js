@@ -136,7 +136,7 @@ export function apply(ctx, entryConfig = {}) {
     }
   };
 
-  const log = createRotatingLogger(RUNTIME_LOG_PATH);
+  const log = createRotatingLogger(RUNTIME_LOG_PATH, { skipInTest: true });
   const stateDir = baseCfg.stateDir;
   const slotsStore = new SlotsStore(stateDir);
   const quotaStore = new QuotaStore(stateDir);
@@ -442,16 +442,25 @@ export function apply(ctx, entryConfig = {}) {
   }, 1_500);
   bootTimer.unref?.();
 
+  let pollInFlight = false;
   const pollTimer = setInterval(async () => {
-    if (pluginDisposing || !getConfig().enabled) return;
-    const beforeSnap = JSON.stringify(quotaStore.read().pools || {});
-    try { claudeDriver.refreshQuota(); } catch {}
-    if (runs.activeCount() === 0) {
-      try { await codexDriver.refreshQuota(); } catch {}
-      try { await registry.recoverTrippedDrivers(); } catch {}
+    if (pluginDisposing || pollInFlight || !getConfig().enabled) return;
+    pollInFlight = true;
+    try {
+      const beforeSnap = JSON.stringify(quotaStore.read().pools || {});
+      try { claudeDriver.refreshQuota(); } catch {}
+      if (runs.activeCount() === 0) {
+        if (pluginDisposing) return;
+        try { await codexDriver.refreshQuota(); } catch {}
+        if (pluginDisposing) return;
+        try { await registry.recoverTrippedDrivers(); } catch {}
+      }
+      if (pluginDisposing) return;
+      const afterSnap = JSON.stringify(quotaStore.read().pools || {});
+      if (afterSnap !== beforeSnap) emitProvidersChangedSafe();
+    } finally {
+      pollInFlight = false;
     }
-    const afterSnap = JSON.stringify(quotaStore.read().pools || {});
-    if (afterSnap !== beforeSnap) emitProvidersChangedSafe();
   }, baseCfg.quotaPollIntervalMs);
   pollTimer.unref?.();
 

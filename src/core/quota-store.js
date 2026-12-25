@@ -43,11 +43,15 @@ export function parseClaudeSnapshotObject(snap, now = Date.now()) {
     ? (fetchedSec < 1_200_000_000 ? fetchedSec + 978_307_200 : fetchedSec) * 1000
     : now;
   const updatedIso = new Date(fetchedMs).toISOString();
-  const stale = (now - fetchedMs) > 2 * 3600_000;
-
+  const fiveHourResetMs = fiveHourResetAt ? Date.parse(fiveHourResetAt) : NaN;
+  const weeklyResetMs = weeklyResetAt ? Date.parse(weeklyResetAt) : NaN;
   // 若某个窗口的官方重置时间已过且旧离线快照记录为已耗尽(<=5%)，自动复原为可用
-  const fiveHourResetPassed = Boolean(fiveHourResetAt && Date.parse(fiveHourResetAt) <= now);
-  const weeklyResetPassed = Boolean(weeklyResetAt && Date.parse(weeklyResetAt) <= now);
+  const fiveHourResetPassed = Number.isFinite(fiveHourResetMs) && fiveHourResetMs <= now;
+  const weeklyResetPassed = Number.isFinite(weeklyResetMs) && weeklyResetMs <= now;
+  const weeklyCrossedCycle = weeklyResetPassed && fetchedMs < weeklyResetMs;
+  const bothWindowsExpired = fiveHourResetPassed && weeklyResetPassed;
+  const ageStale = (now - fetchedMs) > 2 * 3600_000;
+  const stale = ageStale || weeklyCrossedCycle || bothWindowsExpired;
   if (fiveHourResetPassed && fiveHour !== null && fiveHour <= 5) {
     fiveHour = 100;
   }
@@ -57,7 +61,8 @@ export function parseClaudeSnapshotObject(snap, now = Date.now()) {
 
   const noteParts = [`独立 ${planType} 订阅`];
   if (fiveHourResetPassed || weeklyResetPassed) noteParts.push("已过重置点自动复原");
-  if (stale) noteParts.push("缓存超过2小时待刷新");
+  if (ageStale) noteParts.push("缓存超过2小时待刷新");
+  else if (weeklyCrossedCycle || bothWindowsExpired) noteParts.push("重置周期已过待刷新");
 
   return {
     key: "claude-code",

@@ -92,7 +92,7 @@
     }
   },
   "scripts": {
-    "test": "node --test ./test/core.test.mjs ./test/drivers.test.mjs ./test/adapter.test.mjs ./test/media-input.test.mjs ./test/dsh-go-native-and-ui.test.mjs"
+    "test": "node --test ./test/core.test.mjs ./test/drivers.test.mjs ./test/adapter.test.mjs ./test/media-input.test.mjs ./test/dsh-go-native-and-ui.test.mjs ./test/reliability-fixes.test.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "*",
