@@ -1,4 +1,4 @@
-# BSLab · DSH Omni Link — Codex & Claude 原生全模态桥接 (`dsh-omni-link-bslab` v0.1.2)
+# BSLab · DSH Omni Link — Codex & Claude 原生全模态桥接 (`dsh-omni-link-bslab` v0.1.3)
 
 > **简体中文** | [English](./README.en.md) | 官网：[bslab.cn](https://bslab.cn)
 >
@@ -45,6 +45,10 @@ dsh plugin add dsh-omni-link-bslab
 ---
 
 ## 更新日志
+
+### v0.1.3
+- 修复 `/omni attach claude` 将带连字符的工作目录误转为斜杠路径的问题，改为按更新时间仅对前 `limit` 条会话定长读取头部提取真实 `cwd` 与首问摘要。
+- 补齐 Claude 跨重置周期缓存的过期 `stale` 标记，为后台配额轮询增加单飞互斥锁，并升级中文 UTF-8 多字节与换行边界安全日志轮转。
 
 ### v0.1.2
 - 翻新中英文说明书与市场元数据：补齐高转化双语简介、检索热词与顶层/DSH 图标双写。

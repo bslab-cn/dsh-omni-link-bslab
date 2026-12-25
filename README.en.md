@@ -1,4 +1,4 @@
-# BSLab · DSH Omni Link — Native Codex & Claude Multimodal Bridge (`dsh-omni-link-bslab` v0.1.2)
+# BSLab · DSH Omni Link — Native Codex & Claude Multimodal Bridge (`dsh-omni-link-bslab` v0.1.3)
 
 > [简体中文](./README.md) | **English** | Website: [bslab.cn](https://bslab.cn)
 >
@@ -25,6 +25,10 @@ dsh plugin add dsh-omni-link-bslab
 - `ffmpeg` on `PATH` for audio transcoding and short-video frame/audio extraction.
 
 ## Changelog
+
+### v0.1.3
+- Fixed `/omni attach claude` mangling hyphenated project directories by reading bounded 16KB JSONL headers for the top `limit` recent sessions to extract exact `cwd` and prompt previews.
+- Marked expired cross-cycle Claude quota snapshots as `stale`, added a single-flight mutex to background quota polling, and upgraded log rotation to preserve UTF-8 character and line boundaries.
 
 ### v0.1.2
 - Refreshed bilingual documentation and marketplace metadata with dual-language value proposition, search keywords, and dual icon declarations.
