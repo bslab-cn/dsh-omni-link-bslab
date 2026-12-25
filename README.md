@@ -2,6 +2,8 @@
 
 > **简体中文** | [English](./README.en.md) | 官网：[bslab.cn](https://bslab.cn)
 >
+> **v0.1.3 更新亮点**：修复 `/omni attach claude` 将带连字符目录误转为斜杠路径的问题（仅定长读前 `limit` 条会话 16KB 头部提取真实 `cwd` 与首问摘要）；补齐跨重置周期过期缓存 `stale` 标记、后台轮询单飞互斥锁与中文 UTF-8 换行对齐日志轮转。
+>
 > **让 DeepSeek Harness (DSH) 与 DSH Go 真正拥有「原声听觉 + 短视频视觉」的官方 Codex & Claude Code 双驱动桥** — 告别普通语音转文字插件的识别损耗，直接把**静态图、原声录音与短视频（按秒抽帧＋完整音轨）**原生喂给 OpenAI Codex（`codex app-server`），同时原生接入 Claude Code（双向 `stream-json`），内置确定性高危审批红线、会话接管与双环余量统计。
 
 ---

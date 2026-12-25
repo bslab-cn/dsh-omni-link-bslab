@@ -2,6 +2,8 @@
 
 > [简体中文](./README.md) | **English** | Website: [bslab.cn](https://bslab.cn)
 >
+> **v0.1.3 Highlights**: Fixes `/omni attach claude` mangling hyphenated project paths by reading bounded 16KB JSONL headers for the top `limit` sessions to extract exact `cwd` and prompt previews; adds cross-cycle `stale` quota detection, single-flight polling mutex, and UTF-8 line-aligned log rotation.
+>
 > **Bring native vision, raw audio, and short-video understanding to DeepSeek Harness (DSH) & DSH Go** — connects your locally authenticated **OpenAI Codex (`codex app-server`)** and **Claude Code (`stream-json`)** into DSH with **raw audio & short-video (per-second frames + full audio track) multimodal input**, deterministic safety approval gates, session handoff, and a dual-ring quota registry.
 
 ---
