@@ -454,3 +454,149 @@ test("解绑与改绑都会递增绑定世代以拦截迟到回调", () => {
     assert.ok(sessions.getBindingVersion("s") > attached);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("OmniAdapter：跨驱动切脑自动带入前序改动与报错足迹", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-omni-handoff-"));
+  try {
+    const runs = new RunRegistry();
+    const sessions = new SessionStore(dir);
+    const ledger = new LedgerStore(dir);
+    const workspaceLock = new WorkspaceLockManager();
+    const registry = new DriverRegistry();
+    let capturedPrompt = "";
+
+    registry.register({
+      id: "codex",
+      displayName: "Codex",
+      family: "openai",
+      probe: async () => ({ installed: true, loggedIn: true, ok: true, models: [{ id: "gpt-6.3-astra", name: "GPT-6.3-Astra" }] }),
+      runTurn: async ({ recording }) => {
+        recording.push({
+          kind: "tool-step",
+          tool: "fileChange",
+          args: { paths: [path.join(dir, "src/index.js")] },
+          output: "ok",
+          isError: false
+        });
+        recording.push({
+          kind: "tool-step",
+          tool: "commandExecution",
+          args: { command: "npm test" },
+          output: "Error: assertion failed",
+          isError: true
+        });
+        recording.push({ kind: "text-delta", text: "发现测试失败。" });
+        recording.finish({ usage: { inputTokens: 10, outputTokens: 5 } });
+        return { threadId: "codex_t1", ok: true };
+      }
+    });
+
+    registry.register({
+      id: "claude-code",
+      displayName: "Claude Code",
+      family: "anthropic",
+      probe: async () => ({ installed: true, loggedIn: true, ok: true, models: [{ id: "claude-opus-5-5", name: "Opus 5.5" }] }),
+      runTurn: async ({ recording, prompt }) => {
+        capturedPrompt = prompt;
+        recording.push({ kind: "text-delta", text: "已接手修复。" });
+        recording.finish({ usage: { inputTokens: 10, outputTokens: 5 } });
+        return { threadId: "claude_t1", ok: true };
+      }
+    });
+    await registry.probeAll();
+
+    const adapter = new OmniAdapter({
+      registry,
+      runs,
+      sessions,
+      ledger,
+      workspaceLock,
+      sessionCwd: () => dir,
+      getConfig: () => ({ defaultWorkspaceRoot: dir }),
+      isMirrorToolAvailable: () => false
+    });
+
+    for await (const _ of adapter.stream({
+      provider: "codex",
+      model: "gpt-6.3-astra",
+      sessionId: "sess_cross",
+      messages: [{ role: "user", content: [{ type: "text", text: "先跑测试" }] }]
+    })) {}
+    await new Promise((r) => setTimeout(r, 20));
+
+    for await (const _ of adapter.stream({
+      provider: "claude-code",
+      model: "claude-opus-5-5",
+      sessionId: "sess_cross",
+      messages: [
+        { role: "user", content: [{ type: "text", text: "先跑测试" }] },
+        { role: "assistant", content: [{ type: "text", text: "发现测试失败。" }] },
+        { role: "user", content: [{ type: "text", text: "你接着修好" }] }
+      ]
+    })) {}
+
+    assert.ok(capturedPrompt.includes("### 工作区与前序操作现场"));
+    assert.ok(capturedPrompt.includes("src/index.js"));
+    assert.ok(capturedPrompt.includes("npm test"));
+    assert.ok(capturedPrompt.includes("assertion failed"));
+    assert.ok(capturedPrompt.includes("你接着修好"));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("/omni 交接单：0ms 生成并暂存，且支持跨会话取回", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dsh-omni-cmd-handoff-"));
+  try {
+    const slotsStore = new SlotsStore(dir);
+    const quotaStore = new QuotaStore(dir);
+    const sessions = new SessionStore(dir);
+    const ledger = new LedgerStore(dir);
+    const registry = new DriverRegistry();
+
+    sessions.recordTurnFootprint("s_old", {
+      driverId: "codex",
+      model: "gpt-6.3-astra",
+      touchedFiles: ["src/handoff.js"],
+      commands: [{ cmd: "npm test", ok: true, exitCode: 0 }],
+      lastError: ""
+    });
+
+    const cmd = createOmniCommandDefinition({
+      registry,
+      slotsStore,
+      quotaStore,
+      sessions,
+      ledger,
+      getConfig: () => ({ approvalMode: "workspace-auto", defaultWorkspaceRoot: dir }),
+      setRuntimeOverride: () => {},
+      codexDriver: { getServiceTier: () => "default" },
+      claudeDriver: {},
+      getHostSessionSnapshot: (sid) => ({
+        cwd: dir,
+        events: sid === "s_old"
+          ? [
+              { type: "user/message", content: "实现跨脑交接单功能" },
+              { type: "assistant/message", content: "已完成核心模块编写。" }
+            ]
+          : [],
+        messages: []
+      })
+    });
+
+    const created = await cmd.handler({ rawInput: "交接单 核对边界用例", sessionId: "s_old" });
+    assert.equal(created.kind, "success");
+    assert.ok(created.text.includes("```markdown"));
+    assert.ok(created.text.includes("## 任务接力背景"));
+    assert.ok(created.text.includes("实现跨脑交接单功能"));
+    assert.ok(created.text.includes("src/handoff.js"));
+    assert.ok(created.text.includes("核对边界用例"));
+
+    const loaded = await cmd.handler({ rawInput: "交接单 取回", sessionId: "s_new" });
+    assert.equal(loaded.kind, "success");
+    assert.ok(loaded.text.includes("已取回最近暂存的交接单"));
+    assert.ok(loaded.text.includes("实现跨脑交接单功能"));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

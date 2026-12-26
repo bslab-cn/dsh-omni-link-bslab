@@ -1,6 +1,15 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { normalizeConfig, SlotsStore, writeJsonAtomic } from "./src/core/config.js";
+import {
+  buildDeterministicRelayCard,
+  buildWorkspaceAndFootprintDigest,
+  collectWorkspaceSnapshot,
+  extractMessagesFootprint,
+  extractSessionRelayFacts,
+  formatFootprintLines,
+  summarizeRecordingFootprint
+} from "./src/core/handoff.js";
 import { LedgerStore } from "./src/core/ledger.js";
 import { createRotatingLogger } from "./src/core/logger.js";
 import {
@@ -54,6 +63,13 @@ export {
   OmniAdapter,
   defineOmniMirrorTool,
   createOmniCommandDefinition,
+  collectWorkspaceSnapshot,
+  summarizeRecordingFootprint,
+  extractMessagesFootprint,
+  formatFootprintLines,
+  buildWorkspaceAndFootprintDigest,
+  extractSessionRelayFacts,
+  buildDeterministicRelayCard,
   buildOmniStripData,
   buildOmniPanelData,
   buildOmniPanelView,
@@ -401,6 +417,25 @@ export function apply(ctx, entryConfig = {}) {
     });
   }
 
+  const getHostSessionSnapshot = (sid, invocation) => {
+    try {
+      const hostSession = invocation?.session ?? invocation?.agent?.session ?? (sid ? optionalService(ctx, "sessions")?.get?.(sid) : null);
+      if (!hostSession || typeof hostSession !== "object") {
+        return { events: [], messages: [], cwd: (sid && sessionCwd(sid)) || baseCfg.defaultWorkspaceRoot || "" };
+      }
+      const events = typeof hostSession.snapshotEvents === "function" ? hostSession.snapshotEvents() : [];
+      const messages = Array.isArray(hostSession.messages) ? hostSession.messages : [];
+      const cwd = hostSession.header?.cwd || hostSession.cwd || hostSession.workspace || hostSession.workingDirectory || (sid && sessionCwd(sid)) || baseCfg.defaultWorkspaceRoot || "";
+      return {
+        events: Array.isArray(events) ? events : [],
+        messages,
+        cwd: typeof cwd === "string" ? cwd.trim() : ""
+      };
+    } catch {
+      return { events: [], messages: [], cwd: (sid && sessionCwd(sid)) || baseCfg.defaultWorkspaceRoot || "" };
+    }
+  };
+
   // 3. 注册 /omni 总控命令
   try {
     ctx.commands.register(createOmniCommandDefinition({
@@ -414,6 +449,7 @@ export function apply(ctx, entryConfig = {}) {
       codexDriver,
       claudeDriver,
       syncAdapters: () => syncAdapterRoutes(),
+      getHostSessionSnapshot,
       log
     }));
   } catch (err) {

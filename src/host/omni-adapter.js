@@ -1,3 +1,7 @@
+import {
+  buildWorkspaceAndFootprintDigest,
+  summarizeRecordingFootprint
+} from "../core/handoff.js";
 import { filterHostSupportedModalities, isAbortError } from "../core/media-input.js";
 import {
   buildColdStartTranscriptContext,
@@ -395,18 +399,26 @@ export class OmniAdapter extends LlmAdapterBase {
         return;
       }
 
-      // 首次切入未绑定外部线程且已有历史对话时，注入紧凑前文摘录以保持连续性
+      // 首次切入未绑定外部线程或跨驱动切换且已有历史对话时，注入紧凑前文摘录与工作区/操作足迹
       let effectivePrompt = [cleanUserText, ...mediaNotices].filter(Boolean).join("\n\n");
       const switchedFromOtherDriver = Boolean(lastDriver && lastDriver !== provider);
       if (effectiveHasHistory && (!existingThreadId || switchedFromOtherDriver)) {
         const messages = options.messages;
         let end = messages.length;
         while (end > 0 && isPureSystemReminderMessage(messages[end - 1])) end--;
-        const priorContext = buildColdStartTranscriptContext(messages.slice(0, end), existingThreadId ? 3500 : 10_000);
-        if (priorContext) {
+        const priorMessages = messages.slice(0, end);
+        const sessionFootprint = sessionId ? this.sessions.getTurnFootprint?.(sessionId) : null;
+        const digest = buildWorkspaceAndFootprintDigest({
+          cwd,
+          messages: priorMessages.slice(0, Math.max(0, priorMessages.length - 1)),
+          sessionFootprint
+        });
+        const priorContext = buildColdStartTranscriptContext(priorMessages, existingThreadId ? 2600 : 5500);
+        const handoffBlock = [digest, priorContext].filter(Boolean).join("\n\n");
+        if (handoffBlock) {
           effectivePrompt = effectivePrompt
-            ? `${priorContext}\n\n---\n最新用户指令：\n${effectivePrompt}`
-            : priorContext;
+            ? `${handoffBlock}\n\n---\n最新用户指令：\n${effectivePrompt}`
+            : handoffBlock;
         }
       }
 
@@ -448,6 +460,9 @@ export class OmniAdapter extends LlmAdapterBase {
           const bindingStillOwned = !sessionId || (this.sessions.getBindingVersion?.(sessionId) ?? 0) === bindingVersion;
           if (sessionId && res?.threadId && bindingStillOwned && !(rec.aborted && superseded)) {
             this.sessions.setBinding(sessionId, provider, { threadId: res.threadId, model, cwd });
+          }
+          if (sessionId && bindingStillOwned && !(rec.aborted && superseded) && !rec.aborted) {
+            this.sessions.recordTurnFootprint?.(sessionId, summarizeRecordingFootprint(rec));
           }
           if (res?.ok) {
             this.registry.markRuntimeSuccess(provider);

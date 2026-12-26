@@ -12,6 +12,7 @@ export class SessionStore {
   constructor(stateDir = DEFAULT_STATE_DIR) {
     this.stateDir = stateDir;
     this.filePath = path.join(stateDir, "sessions.json");
+    this.relayPacksPath = path.join(stateDir, "relay-packs.json");
     this.mediaDir = path.join(stateDir, "media");
     this.bindingVersions = new Map();
   }
@@ -81,6 +82,99 @@ export class SessionStore {
     return all.sessions[sid] || null;
   }
 
+  recordTurnFootprint(sessionId, footprint) {
+    const sid = String(sessionId || "").trim();
+    if (!sid || !footprint || typeof footprint !== "object") return null;
+    const all = this.readAll();
+    const entry = all.sessions[sid] && typeof all.sessions[sid] === "object"
+      ? { ...all.sessions[sid], drivers: { ...(all.sessions[sid].drivers || {}) } }
+      : { updatedAt: "", drivers: {} };
+    const existingRecent = Array.isArray(entry.recentFiles) ? entry.recentFiles : [];
+    const incomingFiles = Array.isArray(footprint.touchedFiles) ? footprint.touchedFiles : [];
+    const mergedRecent = [];
+    for (const f of [...incomingFiles, ...existingRecent]) {
+      const clean = String(f || "").trim();
+      if (!clean || mergedRecent.includes(clean)) continue;
+      mergedRecent.push(clean);
+      if (mergedRecent.length >= 12) break;
+    }
+    entry.lastFootprint = {
+      driverId: String(footprint.driverId || ""),
+      model: String(footprint.model || ""),
+      touchedFiles: incomingFiles.slice(0, 8),
+      commands: Array.isArray(footprint.commands) ? footprint.commands.slice(-4) : [],
+      lastError: typeof footprint.lastError === "string" ? footprint.lastError : "",
+      updatedAt: new Date().toISOString()
+    };
+    entry.recentFiles = mergedRecent;
+    entry.updatedAt = new Date().toISOString();
+    all.sessions[sid] = entry;
+    this.#pruneOld(all.sessions, 200);
+    writeJsonAtomic(this.filePath, all);
+    return entry.lastFootprint;
+  }
+
+  getTurnFootprint(sessionId) {
+    const sid = String(sessionId || "").trim();
+    if (!sid) return null;
+    const entry = this.getSessionSummary(sid);
+    if (!entry || typeof entry !== "object") return null;
+    if (!entry.lastFootprint && (!Array.isArray(entry.recentFiles) || entry.recentFiles.length === 0)) {
+      return null;
+    }
+    return {
+      ...(entry.lastFootprint && typeof entry.lastFootprint === "object" ? entry.lastFootprint : {}),
+      recentFiles: Array.isArray(entry.recentFiles) ? [...entry.recentFiles] : []
+    };
+  }
+
+  saveRelayPack({ cwd = "", sessionId = "", markdown = "", source = "deterministic" } = {}) {
+    const text = String(markdown || "").trim();
+    if (!text) return null;
+    const key = normalizeRelayKey(cwd);
+    const raw = readJsonSafe(this.relayPacksPath, null);
+    const packs = raw && typeof raw === "object" && raw.packs && typeof raw.packs === "object"
+      ? { ...raw.packs }
+      : {};
+    const record = {
+      key,
+      cwd: String(cwd || "").trim(),
+      sessionId: String(sessionId || "").trim(),
+      markdown: text,
+      source: String(source || "deterministic"),
+      updatedAt: new Date().toISOString()
+    };
+    packs[key] = record;
+    const entries = Object.entries(packs);
+    if (entries.length > 20) {
+      entries.sort((a, b) => Date.parse(b[1]?.updatedAt || 0) - Date.parse(a[1]?.updatedAt || 0));
+      for (const [k] of entries.slice(20)) {
+        delete packs[k];
+      }
+    }
+    writeJsonAtomic(this.relayPacksPath, {
+      version: 1,
+      latestKey: key,
+      packs
+    });
+    return record;
+  }
+
+  getRelayPack({ cwd = "" } = {}) {
+    const raw = readJsonSafe(this.relayPacksPath, null);
+    if (!raw || typeof raw !== "object" || !raw.packs || typeof raw.packs !== "object") {
+      return null;
+    }
+    const key = normalizeRelayKey(cwd);
+    if (key && raw.packs[key]) {
+      return { ...raw.packs[key] };
+    }
+    if (raw.latestKey && raw.packs[raw.latestKey]) {
+      return { ...raw.packs[raw.latestKey] };
+    }
+    return null;
+  }
+
   stageImageBytes(bytes, mime = "image/png", sessionId = "default") {
     ensureDir(this.mediaDir);
     const ext = mimeToExt(mime);
@@ -121,6 +215,16 @@ export class SessionStore {
     for (const [k] of entries.slice(limit)) {
       delete sessions[k];
     }
+  }
+}
+
+function normalizeRelayKey(cwd) {
+  const raw = String(cwd || "").trim();
+  if (!raw) return "__default__";
+  try {
+    return path.resolve(raw);
+  } catch {
+    return raw;
   }
 }
 

@@ -1,3 +1,8 @@
+import {
+  buildDeterministicRelayCard,
+  extractSessionRelayFacts
+} from "../core/handoff.js";
+
 function formatCountdown(isoStr) {
   if (!isoStr) return "—";
   const ts = Date.parse(isoStr);
@@ -49,7 +54,7 @@ function renderStatusMarkdown({ registry, slotsStore, quotaStore, getConfig, cod
 
   lines.push(
     "",
-    "> 常用命令：`/omni status` · `/omni rank` · `/omni mode` · `/omni attach` · `/omni report` · `/omni doctor`"
+    "> 常用命令：`/omni status` · `/omni rank` · `/omni mode` · `/omni attach` · `/omni handoff` · `/omni report` · `/omni doctor`"
   );
   return lines.join("\n");
 }
@@ -87,6 +92,8 @@ const SUBCOMMAND_ALIASES = {
   mode: "mode",
   attach: "attach",
   threads: "attach",
+  handoff: "handoff",
+  relay: "handoff",
   report: "report",
   doctor: "doctor",
   tier: "tier",
@@ -97,6 +104,10 @@ const SUBCOMMAND_ALIASES = {
   "模式": "mode",
   "审批": "mode",
   "接管": "attach",
+  "交接单": "handoff",
+  "交接": "handoff",
+  "接力": "handoff",
+  "接力单": "handoff",
   "战绩": "report",
   "体检": "doctor",
   "通道": "tier",
@@ -126,15 +137,16 @@ export function createOmniCommandDefinition(deps) {
     setRuntimeOverride,
     codexDriver,
     claudeDriver,
-    syncAdapters
+    syncAdapters,
+    getHostSessionSnapshot
   } = deps;
   const displayedAttachLists = new Map();
 
   return {
     name: "omni",
-    description: "DSH 多脑总控（status / rank / mode / attach / report / doctor）",
+    description: "DSH 多脑总控（status / rank / mode / attach / handoff / report / doctor）",
     input: {
-      hint: "status | rank | mode | attach | report | doctor | tier | clear"
+      hint: "status | rank | mode | attach | handoff | report | doctor | tier | clear"
     },
     async handler(invocation) {
       const raw = String(invocation?.rawInput ?? invocation?.input ?? "").trim();
@@ -161,6 +173,7 @@ export function createOmniCommandDefinition(deps) {
             "- `/omni rank <d1> <d2> ...`：热修改全局优先顺位（如 `/omni rank codex claude-code`）",
             "- `/omni mode [workspace-auto|strict|auto-safe]`：查看或切换安全审批模式",
             "- `/omni attach [codex|claude-code] [序号或线程ID]`：查看并接管本机历史会话续聊",
+            "- `/omni handoff [补充重点|取回]`：生成并暂存跨会话任务接力单，或取回最近交接单",
             "- `/omni report [YYYY-MM]`：查看纯本地月度战绩账本",
             "- `/omni doctor`：立即重新活体探测所有驱动并刷新模型与余量",
             "- `/omni tier [priority|default]`：切换 Codex 通道档位",
@@ -242,6 +255,54 @@ export function createOmniCommandDefinition(deps) {
           return reply(`✅ 已将本机 \`${driverId}\` 线程 \`${tid}\` 绑定至当前 DSH 会话，切换至 \`${driverId}\` 发送消息即可续聊。`);
         }
 
+        if (sub === "handoff") {
+          const snapshot = typeof getHostSessionSnapshot === "function"
+            ? getHostSessionSnapshot(sessionId, invocation)
+            : null;
+          const cwd = String(snapshot?.cwd || getConfig?.()?.defaultWorkspaceRoot || "").trim();
+          const firstArg = String(args[0] || "").trim().toLowerCase();
+          if (["get", "load", "last", "取回", "读取", "查看"].includes(firstArg)) {
+            const pack = sessions.getRelayPack?.({ cwd });
+            if (!pack) {
+              return reply("当前未找到已暂存的交接单。请在原会话先执行 `/omni handoff` 生成。");
+            }
+            const label = pack.cwd ? `（工作目录：\`${pack.cwd}\`）` : "";
+            return reply([
+              `已取回最近暂存的交接单${label}（${pack.markdown.length} 字）：`,
+              "",
+              "```markdown",
+              pack.markdown,
+              "```"
+            ].join("\n"));
+          }
+
+          const extraNote = args.join(" ").trim();
+          const sessionSummary = sessionId ? sessions.getSessionSummary?.(sessionId) : null;
+          const footprint = sessionId ? sessions.getTurnFootprint?.(sessionId) : null;
+          const facts = extractSessionRelayFacts({
+            events: Array.isArray(snapshot?.events) ? snapshot.events : [],
+            messages: Array.isArray(snapshot?.messages) ? snapshot.messages : [],
+            sessionSummary,
+            footprint,
+            cwd,
+            extraNote
+          });
+          const card = buildDeterministicRelayCard(facts, { maxChars: 760 });
+          sessions.saveRelayPack?.({
+            cwd,
+            sessionId,
+            markdown: card,
+            source: "deterministic"
+          });
+          return reply([
+            `已生成并暂存任务接力单（${card.length} 字，可直接复制粘贴至新会话，或在新会话执行 \`/omni 交接单 取回\`）：`,
+            "",
+            "```markdown",
+            card,
+            "```"
+          ].join("\n"));
+        }
+
         if (sub === "report") {
           const month = args[0] || undefined;
           return reply(renderReportMarkdown(ledger.getMonthReport(month)));
@@ -257,7 +318,7 @@ export function createOmniCommandDefinition(deps) {
         }
 
         return reply([
-          `未识别子命令 \`${parts[0]}\`，已展示当前状态（可用：\`status\` / \`rank\` / \`mode\` / \`attach\` / \`report\` / \`doctor\` / \`tier\` / \`clear\`）：`,
+          `未识别子命令 \`${parts[0]}\`，已展示当前状态（可用：\`status\` / \`rank\` / \`mode\` / \`attach\` / \`handoff\` / \`report\` / \`doctor\` / \`tier\` / \`clear\`）：`,
           "",
           renderStatusMarkdown({ registry, slotsStore, quotaStore, getConfig, codexDriver })
         ].join("\n"));
