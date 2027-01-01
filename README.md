@@ -1,10 +1,36 @@
 # BSLab · DSH Omni Link — Codex & Claude 原生全模态桥接 (`dsh-omni-link-bslab` v0.1.3)
 
+[![npm version](https://img.shields.io/npm/v/dsh-omni-link-bslab?style=flat-square&color=e5b869&label=npm)](https://www.npmjs.com/package/dsh-omni-link-bslab)
+[![npm downloads](https://img.shields.io/npm/dm/dsh-omni-link-bslab?style=flat-square&color=34d399&label=downloads)](https://www.npmjs.com/package/dsh-omni-link-bslab)
+[![GitHub stars](https://img.shields.io/github/stars/bslab-cn/dsh-omni-link-bslab?style=flat-square&color=60a5fa)](https://github.com/bslab-cn/dsh-omni-link-bslab)
+[![License: MIT](https://img.shields.io/badge/license-MIT-8b5cf6?style=flat-square)](./LICENSE)
+
 > **简体中文** | [English](./README.en.md) | 官网：[bslab.cn](https://bslab.cn)
 >
 > **v0.1.3 更新亮点**：修复 `/omni attach claude` 将带连字符目录误转为斜杠路径的问题（仅定长读前 `limit` 条会话 16KB 头部提取真实 `cwd` 与首问摘要）；补齐跨重置周期过期缓存 `stale` 标记、后台轮询单飞互斥锁与中文 UTF-8 换行对齐日志轮转。
 >
 > **让 DeepSeek Harness (DSH) 与 DSH Go 真正拥有「原声听觉 + 短视频视觉」的官方 Codex & Claude Code 双驱动桥** — 告别普通语音转文字插件的识别损耗，直接把**静态图、原声录音与短视频（按秒抽帧＋完整音轨）**原生喂给 OpenAI Codex（`codex app-server`），同时原生接入 Claude Code（双向 `stream-json`），内置确定性高危审批红线、会话接管与双环余量统计。
+
+---
+
+## 效果演示
+
+| 原生全模态直传桥（图 / 原声 / 短视频混发） | 确定性高危红线审批 & 历史会话热接管 |
+| :---: | :---: |
+| <img src="https://raw.githubusercontent.com/bslab-cn/dsh-omni-link-bslab/main/docs/assets/multimodal-bridge.png" alt="图文、原声语音与短视频抽帧混发直传桥" width="440" /> | <img src="https://raw.githubusercontent.com/bslab-cn/dsh-omni-link-bslab/main/docs/assets/approval-gate.png" alt="确定性高危红线审批门禁与历史会话热接管" width="440" /> |
+| 原声直传零 ASR 损耗 · 短视频按秒抽帧＋完整原声音轨同条混发 | 断网/越区/`rm -rf`/`git push` 强制拦截审批 · `/omni attach` 热接管续聊 |
+
+---
+
+## 为什么需要它？传统转写 vs 原生全模态直传
+
+| 对比维度 | 传统语音转文字 / 普通附件方案 | DSH Omni Link 原生全模态直传 |
+| :--- | :--- | :--- |
+| **语音输入保真度** | 依赖 Whisper / ASR 转成文字，丢失语气、停顿、数字纠音与环境音细节 | 通过 Codex 官方 `app-server` 直传**原声录音**，零 ASR 损耗 |
+| **短视频理解** | 普通附件无法看懂视频画面，也听不到视频里的旁白与现场音 | 自动按秒**抽帧＋完整原声音轨**直传，画面与声音同步理解 |
+| **多模态混发能力** | 图、音、视频往往只能分条发送，上下文容易断层 | 支持**图文 / 原声语音 / 短视频同条消息混发**，回复保持清爽纯文字 |
+| **高危操作防护** | 依赖提示词“口头约束”，后台误执行难以硬拦截 | **确定性审批红线**：涉及网络/代理、越区写入、`rm -rf`、`git push`、`reset --hard`、凭据读取时强制弹窗确认 |
+| **跨端会话衔接** | 终端里的半截对话难以切回 DSH 继续协作 | **`/omni attach` 历史会话热接管**，一键把本机 Codex / Claude Code 线程拉进 DSH 续聊 |
 
 ---
 
